@@ -47,7 +47,7 @@ jobs:
   release:
     name: JS client
     needs: client
-    uses: metaplex-foundation/actions/.github/workflows/release-js-client.yml@bd7d7c0172728cb8a81a5da228d6a59d2fb8db02 # v2.0.2
+    uses: metaplex-foundation/actions/.github/workflows/release-js-client.yml@6366751a998eff830d3307991254b4209655249e # v2.2.5
     permissions:
       contents: write
     with:
