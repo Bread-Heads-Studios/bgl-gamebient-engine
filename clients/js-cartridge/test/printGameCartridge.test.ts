@@ -128,16 +128,8 @@ test('a USDC print pays the publisher', async (t) => {
   await umi.rpc.airdrop(buyer.publicKey, sol(1));
   await fundUsdc(umi, buyer.publicKey, 10_000_000n);
   const { game, gameBump, data } = await releaseUsdc(umi);
-  // The publisher (umi.identity) needs a USDC token account to be paid into.
-  const [pubAta] = findAssociatedTokenPda(umi, {
-    mint: USDC_MINT,
-    owner: data.publisher,
-  });
-  await createIdempotentAssociatedToken(umi, {
-    mint: USDC_MINT,
-    owner: data.publisher,
-    ata: pubAta,
-  }).sendAndConfirm(umi);
+  // The publisher (umi.identity) is paid into its USDC token account, which
+  // createUmi already made.
 
   const cartridge = generateSigner(umi);
   await printGameCartridgeV1(umi, {
