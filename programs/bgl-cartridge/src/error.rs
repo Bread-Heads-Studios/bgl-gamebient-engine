@@ -114,7 +114,7 @@ pub enum BglCartridgeError {
     InvalidGameData,
 
     /// 27 - Burn Not Allowed For Mint
-    #[error("Burn pricing is only allowed for CRUMBS")]
+    #[error("Burn pricing is not supported")]
     BurnNotAllowedForMint,
 
     /// 28 - Invalid Look Id

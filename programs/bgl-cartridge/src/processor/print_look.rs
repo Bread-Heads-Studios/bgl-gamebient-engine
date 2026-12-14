@@ -46,12 +46,7 @@ impl PrintLookV1Args {
 
 impl PrintLookV1Accounts<'_> {
     /// Every guard runs here, before any CPI. Returns the look PDA bump.
-    pub fn check(
-        &self,
-        args: &PrintLookV1Args,
-        data: &LookData,
-        price_type: PriceType,
-    ) -> Result<u8, ProgramError> {
+    pub fn check(&self, args: &PrintLookV1Args, data: &LookData) -> Result<u8, ProgramError> {
         let Self {
             copy: _copy,
             look,
@@ -111,22 +106,19 @@ impl PrintLookV1Accounts<'_> {
         }
 
         // The look's stored mint decides every token check below.
-        validate_payment(&data.payment_mint, price_type)?;
+        validate_payment(&data.payment_mint)?;
 
-        // Creator Token Account — where a Transfer payment lands. Unused for
-        // a Burn, so any account is accepted there.
-        if price_type == PriceType::Transfer {
-            assert_owned_by(
-                creator_token_account,
-                &spl_token::ID,
-                BglCartridgeError::InvalidCreatorTokenAccount,
-            )?;
-            let token_account =
-                SplTokenAccount::unpack(creator_token_account.try_borrow_data()?.as_ref())
-                    .map_err(|_| BglCartridgeError::InvalidCreatorTokenAccount)?;
-            if token_account.owner != data.creator || token_account.mint != data.payment_mint {
-                return Err(BglCartridgeError::InvalidCreatorTokenAccount.into());
-            }
+        // Creator Token Account — where the payment lands.
+        assert_owned_by(
+            creator_token_account,
+            &spl_token::ID,
+            BglCartridgeError::InvalidCreatorTokenAccount,
+        )?;
+        let token_account =
+            SplTokenAccount::unpack(creator_token_account.try_borrow_data()?.as_ref())
+                .map_err(|_| BglCartridgeError::InvalidCreatorTokenAccount)?;
+        if token_account.owner != data.creator || token_account.mint != data.payment_mint {
+            return Err(BglCartridgeError::InvalidCreatorTokenAccount.into());
         }
 
         // Payer
@@ -173,7 +165,7 @@ impl PrintLookV1Accounts<'_> {
 }
 
 /// Print a frozen Edition copy of a look into a cartridge's asset signer. The
-/// cartridge owner co-signs; the payer pays the look's creator or burns.
+/// cartridge owner co-signs; the payer pays the look's creator.
 pub fn print_look<'a>(accounts: &'a [AccountInfo<'a>], args: &[u8]) -> ProgramResult {
     let ctx = PrintLookV1Accounts::context(accounts)?;
 
@@ -181,13 +173,9 @@ pub fn print_look<'a>(accounts: &'a [AccountInfo<'a>], args: &[u8]) -> ProgramRe
 
     // The account checks depend on the look's data, so read it first.
     let data = read_look_data(ctx.accounts.look)?;
-    let price_type = match data.price_type {
-        0 => PriceType::Transfer,
-        1 => PriceType::Burn,
-        _ => return Err(BglCartridgeError::InvalidLookData.into()),
-    };
+    PriceType::try_from(data.price_type).map_err(|_| BglCartridgeError::InvalidLookData)?;
 
-    let bump = ctx.accounts.check(&args, &data, price_type)?;
+    let bump = ctx.accounts.check(&args, &data)?;
 
     /*********************************************/
     /****************** Actions ******************/
@@ -198,9 +186,7 @@ pub fn print_look<'a>(accounts: &'a [AccountInfo<'a>], args: &[u8]) -> ProgramRe
             payer: ctx.accounts.payer,
             payer_token_account: ctx.accounts.payer_token_account,
             payee_token_account: ctx.accounts.creator_token_account,
-            payment_mint: ctx.accounts.payment_mint,
         },
-        price_type,
         data.price,
     )?;
 

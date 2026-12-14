@@ -44,7 +44,7 @@ pub struct RegisterLookV1Args {
     pub price_type: PriceType,
     /// Price in base units of the payment mint.
     pub price: u64,
-    /// CRUMBS_MINT or USDC_MINT.
+    /// USDC_MINT.
     pub payment_mint_choice: Pubkey,
     /// Hash of the look pack contents.
     pub content_hash: [u8; 32],
@@ -77,7 +77,7 @@ impl RegisterLookV1Args {
         if self.publisher_bps != 0 || self.protocol_bps != 0 {
             return Err(BglCartridgeError::RevenueShareNotSupported.into());
         }
-        validate_payment(&self.payment_mint_choice, self.price_type)?;
+        validate_payment(&self.payment_mint_choice)?;
         Ok(())
     }
 }

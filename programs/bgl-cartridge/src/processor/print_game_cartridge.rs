@@ -23,7 +23,7 @@ use crate::{
     instruction::accounts::PrintGameCartridgeV1Accounts,
     state::{
         read_game_data, validate_payment, CartridgeData, GameCollectionData, PriceType, Source,
-        GAME_PREFIX, USDC_MINT,
+        GAME_PREFIX,
     },
 };
 
@@ -43,7 +43,7 @@ impl PrintGameCartridgeV1Accounts<'_> {
     pub fn check(&self, data: &GameCollectionData) -> ProgramResult {
         let Self {
             cartridge: _cartridge,
-            game,
+            game: _game,
             game_token_account,
             owner: _owner,
             payer,
@@ -62,11 +62,12 @@ impl PrintGameCartridgeV1Accounts<'_> {
         // SAFE: Checked by Core
 
         // The game's stored mint decides every token check below.
-        validate_payment(&data.payment_mint, PriceType::from(data.price_type))?;
+        validate_payment(&data.payment_mint)?;
+        // Only a Transfer price type exists; reject anything else stored.
+        PriceType::try_from(data.price_type).map_err(|_| BglCartridgeError::InvalidGameData)?;
 
-        // Game Token Account: where a Transfer payment lands. CRUMBS games
-        // collect into the game PDA's account; USDC goes straight to the
-        // publisher's.
+        // Game Token Account: where the payment lands, the publisher's own
+        // USDC account.
         assert_owned_by(
             game_token_account,
             &spl_token::ID,
@@ -76,12 +77,7 @@ impl PrintGameCartridgeV1Accounts<'_> {
         let token_account =
             SplTokenAccount::unpack(game_token_account.try_borrow_data()?.as_ref())?;
 
-        let expected_owner = if cmp_pubkeys(&data.payment_mint, &USDC_MINT) {
-            data.publisher
-        } else {
-            *game.key
-        };
-        if token_account.owner != expected_owner {
+        if token_account.owner != data.publisher {
             return Err(BglCartridgeError::InvalidGameTokenAccountOwner.into());
         }
 
@@ -165,16 +161,14 @@ pub fn print_game_cartridge<'a>(accounts: &'a [AccountInfo<'a>], args: &[u8]) ->
     solana_program::msg!("Collection fetched");
 
     // Handle payment for the game.
-    // Transfer or burn the payment.
+    // Transfer the payment to the publisher.
     take_payment(
         &Payment {
             token_program: ctx.accounts.token_program,
             payer: ctx.accounts.payer,
             payer_token_account: ctx.accounts.payer_token_account,
             payee_token_account: ctx.accounts.game_token_account,
-            payment_mint: ctx.accounts.payment_mint,
         },
-        PriceType::from(game_collection_data.price_type),
         game_collection_data.price,
     )?;
 
