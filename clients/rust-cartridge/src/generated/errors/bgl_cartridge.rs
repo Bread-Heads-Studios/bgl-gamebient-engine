@@ -92,8 +92,8 @@ pub enum BglCartridgeError {
     /// 26 (0x1A) - Game data has an unknown layout or version
     #[error("Game data has an unknown layout or version")]
     InvalidGameData,
-    /// 27 (0x1B) - Burn pricing is only allowed for CRUMBS
-    #[error("Burn pricing is only allowed for CRUMBS")]
+    /// 27 (0x1B) - Burn pricing is not supported
+    #[error("Burn pricing is not supported")]
     BurnNotAllowedForMint,
     /// 28 (0x1C) - Look id must be 1-32 characters of a-z, 0-9 or -
     #[error("Look id must be 1-32 characters of a-z, 0-9 or -")]
@@ -244,7 +244,7 @@ impl ToStr for BglCartridgeError {
             }
             BglCartridgeError::InvalidPublisher => "Authority does not match the game's publisher",
             BglCartridgeError::InvalidGameData => "Game data has an unknown layout or version",
-            BglCartridgeError::BurnNotAllowedForMint => "Burn pricing is only allowed for CRUMBS",
+            BglCartridgeError::BurnNotAllowedForMint => "Burn pricing is not supported",
             BglCartridgeError::InvalidLookId => "Look id must be 1-32 characters of a-z, 0-9 or -",
             BglCartridgeError::InvalidLookPdaDerivation => {
                 "Look account does not match the expected PDA"
