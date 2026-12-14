@@ -55,7 +55,10 @@ export function registerPrintCartridge(program: Command): void {
           umi as any,
           publicKey(opts.game) as any
         );
-        const appData = (collection as any).linkedAppDatas?.[0]?.data;
+        // Collection-level LinkedAppData bytes are exposed as a data section.
+        const appData =
+          (collection as any).dataSections?.[0]?.data ??
+          (collection as any).linkedAppDatas?.[0]?.data;
         if (!appData) {
           throw new Error(`${opts.game} is not a game collection.`);
         }
