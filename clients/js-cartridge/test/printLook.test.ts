@@ -10,7 +10,6 @@ import {
 } from '@metaplex-foundation/umi';
 import {
   createIdempotentAssociatedToken,
-  fetchMint,
   fetchToken,
   findAssociatedTokenPda,
 } from '@metaplex-foundation/mpl-toolbox';
@@ -24,7 +23,6 @@ import {
   writeCollectionExternalPluginAdapterDataV1,
 } from '@metaplex-foundation/mpl-core';
 import {
-  CRUMBS_MINT,
   USDC_MINT,
   findAssetSignerPda,
   findLookPaymentAccounts,
@@ -34,14 +32,12 @@ import {
   isOfficialLook,
   LookData,
   prepareLookPayment,
-  PriceType,
   printLookV1,
   readLookData,
   updateLookV1,
 } from '../src';
 import {
   createUmi,
-  fundToken,
   fundUsdc,
   LOOK_NAME,
   LOOK_URI,
@@ -140,48 +136,19 @@ test('a USDC print pays the creator and mints a frozen copy to the asset signer'
   t.is(asset2.edition?.number, 2);
 });
 
-// Serial: the supply check would race other tests that mint CRUMBS.
-test.serial(
-  'a CRUMBS burn print lowers the payer balance and supply',
-  async (t) => {
-    const umi = await createUmi();
-    const s = await setup(umi, {
-      lookId: 'crumbs-look',
-      priceType: PriceType.Burn,
-      price: 1,
-      mint: CRUMBS_MINT,
-    });
-    await fundToken(umi, CRUMBS_MINT, umi.identity.publicKey, 10n);
-    const payerAta = ata(umi, CRUMBS_MINT, umi.identity.publicKey);
-    const beforeBalance = (await fetchToken(umi, payerAta)).amount;
-    const beforeSupply = (await fetchMint(umi, CRUMBS_MINT)).supply;
-
-    const copy = generateSigner(umi);
-    await printLookV1(umi, printArgs(umi, s, umi.payer, copy)).sendAndConfirm(
-      umi
-    );
-
-    t.is((await fetchToken(umi, payerAta)).amount, beforeBalance - 1n);
-    t.is((await fetchMint(umi, CRUMBS_MINT)).supply, beforeSupply - 1n);
-    t.true(await umi.rpc.accountExists(copy.publicKey));
-  }
-);
-
-test('a CRUMBS burn print ignores a non-token creatorTokenAccount', async (t) => {
+test('a look in the retired token cannot be registered, so none can be printed', async (t) => {
+  // The program refuses the retired mint at registration, so there is no look
+  // to print; the registration error is the guard.
   const umi = await createUmi();
-  const s = await setup(umi, {
-    lookId: 'crumbs-look',
-    priceType: PriceType.Burn,
+  const game = await releaseFreeGame(umi);
+  const { builder } = await registerTestLook(umi, game, {
+    lookId: 'retired-look',
     price: 1,
-    mint: CRUMBS_MINT,
+    mint: publicKey('BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump'),
   });
-  await fundToken(umi, CRUMBS_MINT, umi.identity.publicKey, 10n);
-  const copy = generateSigner(umi);
-  await printLookV1(umi, {
-    ...printArgs(umi, s, umi.payer, copy),
-    creatorTokenAccount: generateSigner(umi).publicKey,
-  }).sendAndConfirm(umi);
-  t.true(await umi.rpc.accountExists(copy.publicKey));
+  await t.throwsAsync(builder.sendAndConfirm(umi), {
+    name: 'InvalidPaymentMint',
+  });
 });
 
 test('a print is refused for each bad account', async (t) => {

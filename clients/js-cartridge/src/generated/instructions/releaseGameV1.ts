@@ -195,7 +195,7 @@ export function releaseGameV1(
   }
   if (!resolvedAccounts.gameTokenAccount.value) {
     resolvedAccounts.gameTokenAccount.value = findAssociatedTokenPda(context, {
-      mint: publicKey('BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump'),
+      mint: publicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'),
       owner: expectPublicKey(resolvedAccounts.game.value),
     });
   }
@@ -204,7 +204,7 @@ export function releaseGameV1(
   }
   if (!resolvedAccounts.paymentMint.value) {
     resolvedAccounts.paymentMint.value = publicKey(
-      'BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump'
+      'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
     );
   }
   if (!resolvedAccounts.mplCoreProgram.value) {

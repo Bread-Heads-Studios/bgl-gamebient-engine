@@ -53,12 +53,12 @@ kinobi.update(
         },
         gameTokenAccount: {
           defaultValue: k.pdaValueNode(k.pdaLinkNode("associatedToken", "mplToolbox"), [
-            k.pdaSeedValueNode("mint", k.publicKeyValueNode("BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump")),
+            k.pdaSeedValueNode("mint", k.publicKeyValueNode("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")),
             k.pdaSeedValueNode("owner", k.accountValueNode("game")),
           ]),
         },
         paymentMint: {
-          defaultValue: k.publicKeyValueNode("BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump"),
+          defaultValue: k.publicKeyValueNode("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
         },
         associatedTokenProgram: {
           defaultValue: k.publicKeyValueNode("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),
@@ -75,24 +75,16 @@ kinobi.update(
     },
     printGameCartridgeV1: {
       accounts: {
-        gameTokenAccount: {
-          defaultValue: k.pdaValueNode(
-            k.pdaLinkNode("associatedToken", "mplToolbox"), [
-              k.pdaSeedValueNode("mint", k.publicKeyValueNode("BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump")),
-              k.pdaSeedValueNode("owner", k.accountValueNode("game"))
-            ]
-          ),
-        },
         payerTokenAccount: {
           defaultValue: k.pdaValueNode(
             k.pdaLinkNode("associatedToken", "mplToolbox"), [
-              k.pdaSeedValueNode("mint", k.publicKeyValueNode("BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump")),
+              k.pdaSeedValueNode("mint", k.publicKeyValueNode("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")),
               k.pdaSeedValueNode("owner", k.accountValueNode("payer"))
             ]
           ),
         },
         paymentMint: {
-          defaultValue: k.publicKeyValueNode("BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump"),
+          defaultValue: k.publicKeyValueNode("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
         },
       }
     },

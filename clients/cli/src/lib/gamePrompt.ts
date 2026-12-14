@@ -1,6 +1,7 @@
 import { input, select, confirm } from '@inquirer/prompts';
 import fs from 'fs';
 import path from 'path';
+import { parseUsdc } from '../utils/display';
 
 export interface GamePromptResult {
   name: string;
@@ -13,7 +14,6 @@ export interface GamePromptResult {
   genre?: string;
   platform?: string;
   players?: string;
-  priceType: 'transfer' | 'burn';
   price: string;
   nonce: number;
 }
@@ -100,31 +100,17 @@ export async function gamePrompt(
     message: 'Number of players? (e.g. 1, 1-4, or leave empty)',
   });
 
-  const priceType = (await select({
-    message: 'Price type?',
-    choices: [
-      {
-        name: 'Transfer (tokens go to you)',
-        value: 'transfer' as const,
-      },
-      {
-        name: 'Burn (tokens are burned)',
-        value: 'burn' as const,
-      },
-    ],
-  })) as 'transfer' | 'burn';
-
   const price =
     prefill?.price ??
     (await input({
-      message: 'Price in payment tokens? (0 for free)',
+      message: 'Price in USDC? (e.g. 4.99, or 0 for free)',
       default: '0',
       validate: (v) => {
         try {
-          BigInt(v);
+          parseUsdc(v);
           return true;
-        } catch {
-          return 'Must be a valid number';
+        } catch (e) {
+          return (e as Error).message;
         }
       },
     }));
@@ -150,7 +136,6 @@ export async function gamePrompt(
     genre: genre || undefined,
     platform,
     players: players || undefined,
-    priceType,
     price,
     nonce,
   };

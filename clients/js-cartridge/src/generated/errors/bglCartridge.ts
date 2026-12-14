@@ -402,14 +402,14 @@ export class InvalidGameDataError extends ProgramError {
 codeToErrorMap.set(0x1a, InvalidGameDataError);
 nameToErrorMap.set('InvalidGameData', InvalidGameDataError);
 
-/** BurnNotAllowedForMint: Burn pricing is only allowed for CRUMBS */
+/** BurnNotAllowedForMint: Burn pricing is not supported */
 export class BurnNotAllowedForMintError extends ProgramError {
   override readonly name: string = 'BurnNotAllowedForMint';
 
   readonly code: number = 0x1b; // 27
 
   constructor(program: Program, cause?: Error) {
-    super('Burn pricing is only allowed for CRUMBS', program, cause);
+    super('Burn pricing is not supported', program, cause);
   }
 }
 codeToErrorMap.set(0x1b, BurnNotAllowedForMintError);

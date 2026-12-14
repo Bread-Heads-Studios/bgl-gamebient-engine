@@ -36,7 +36,7 @@ export type PrintGameCartridgeV1InstructionAccounts = {
   /** The game Collection account */
   game: PublicKey | Pda;
   /** The token account receiving the payment for the game */
-  gameTokenAccount?: PublicKey | Pda;
+  gameTokenAccount: PublicKey | Pda;
   /** The owner of the game */
   owner: PublicKey | Pda;
   /** The account paying for the storage fees */
@@ -169,24 +169,18 @@ export function printGameCartridgeV1(
   const resolvedArgs: PrintGameCartridgeV1InstructionArgs = { ...input };
 
   // Default values.
-  if (!resolvedAccounts.gameTokenAccount.value) {
-    resolvedAccounts.gameTokenAccount.value = findAssociatedTokenPda(context, {
-      mint: publicKey('BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump'),
-      owner: expectPublicKey(resolvedAccounts.game.value),
-    });
-  }
   if (!resolvedAccounts.payer.value) {
     resolvedAccounts.payer.value = context.payer;
   }
   if (!resolvedAccounts.payerTokenAccount.value) {
     resolvedAccounts.payerTokenAccount.value = findAssociatedTokenPda(context, {
-      mint: publicKey('BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump'),
+      mint: publicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'),
       owner: expectPublicKey(resolvedAccounts.payer.value),
     });
   }
   if (!resolvedAccounts.paymentMint.value) {
     resolvedAccounts.paymentMint.value = publicKey(
-      'BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump'
+      'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
     );
   }
   if (!resolvedAccounts.mplCoreProgram.value) {

@@ -6,13 +6,7 @@ import {
 } from '@metaplex-foundation/umi';
 import test from 'ava';
 import { fetchCollection } from '@metaplex-foundation/mpl-core';
-import {
-  CRUMBS_MINT,
-  USDC_MINT,
-  PriceType,
-  readLookData,
-  updateLookV1,
-} from '../src';
+import { USDC_MINT, PriceType, readLookData, updateLookV1 } from '../src';
 import {
   createUmi,
   LOOK_URI,
@@ -176,47 +170,45 @@ test('an empty uri update gets InvalidUri', async (t) => {
   );
 });
 
-test('a merged USDC + Burn pair is rejected, whichever side changes', async (t) => {
+test('switching a look to the retired mint is rejected', async (t) => {
   const umi = await createUmi();
-  // Stored USDC transfer; switching only the price type to Burn.
-  const usdc = await registered(umi);
+  const { look, creator, lookId } = await registered(umi);
   await t.throwsAsync(
     updateLookV1(umi, {
-      look: usdc.look,
-      creator: usdc.creator,
-      lookId: usdc.lookId,
+      look,
+      creator,
+      lookId,
       ...noChange,
-      priceType: some(PriceType.Burn),
+      paymentMintChoice: some(
+        publicKey('BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump')
+      ),
     }).sendAndConfirm(umi),
-    { name: 'BurnNotAllowedForMint' }
+    { name: 'InvalidPaymentMint' }
   );
-  // Stored CRUMBS burn; switching only the mint to USDC.
-  const crumbs = await registered(umi, {
-    priceType: PriceType.Burn,
-    price: 100,
-    mint: CRUMBS_MINT,
-  });
-  await t.throwsAsync(
-    updateLookV1(umi, {
-      look: crumbs.look,
-      creator: crumbs.creator,
-      lookId: crumbs.lookId,
-      ...noChange,
-      paymentMintChoice: some(USDC_MINT),
-    }).sendAndConfirm(umi),
-    { name: 'BurnNotAllowedForMint' }
-  );
-  // Both sides at once is fine when the pair is valid.
-  await updateLookV1(umi, {
-    look: crumbs.look,
-    creator: crumbs.creator,
-    lookId: crumbs.lookId,
+});
+
+test('a Burn price type on the wire is rejected', async (t) => {
+  const umi = await createUmi();
+  const { look, creator, lookId } = await registered(umi);
+  const builder = updateLookV1(umi, {
+    look,
+    creator,
+    lookId,
     ...noChange,
     priceType: some(PriceType.Transfer),
-    paymentMintChoice: some(USDC_MINT),
-  }).sendAndConfirm(umi);
-  const { data } = await readData(umi, crumbs.look);
-  t.like(data, { priceType: PriceType.Transfer, paymentMint: USDC_MINT });
+  });
+  // Layout: discriminator, look id (u32 + bytes), uri (None: 1 byte),
+  // content hash (None: 1 byte), price type option tag, price type. 1 was the
+  // retired Burn.
+  const offset = 1 + 4 + lookId.length + 1 + 1 + 1;
+  const items = builder.items.map((item) => {
+    const data = item.instruction.data.slice();
+    data[offset] = 1;
+    return { ...item, instruction: { ...item.instruction, data } };
+  });
+  await t.throwsAsync(builder.setItems(items).sendAndConfirm(umi));
+  const { data } = await readData(umi, look);
+  t.is(data.priceType, PriceType.Transfer);
 });
 
 test('an update without the creator signing gets AuthorityMustSign', async (t) => {

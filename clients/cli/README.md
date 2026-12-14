@@ -47,22 +47,22 @@ The interactive flow prompts for:
 - Demo URL (playable demo link)
 - Downloadable binary (Bevy `.tar`, PICO-8 `.p8`, WASM, or other)
 - Genre, platform, player count
-- Price and price type (transfer or burn)
+- Price in USDC (e.g. `4.99`, or `0` for free)
 
 Skip the interactive builder if you already have a metadata URI:
 
 ```bash
-gmbnt release-game --uri "https://arweave.net/abc123" --name "Space Invaders" --price 1000
-gmbnt release-game --uri "https://arweave.net/abc123" --name "Space Invaders" --price 500 --price-type burn
+gmbnt release-game --uri "https://arweave.net/abc123" --name "Space Invaders" --price 4.99
+gmbnt release-game --uri "https://arweave.net/abc123" --name "Space Invaders" --price 0
 ```
 
 ### Update a Game's Price
 
-Change the price and payment type of a game you published. Only the publisher wallet recorded at release can do this; cartridges printed afterwards pay the new price, already printed ones are unaffected:
+Change the USDC price of a game you published. Only the publisher wallet recorded at release can do this; cartridges printed afterwards pay the new price, already printed ones are unaffected:
 
 ```bash
-gmbnt update-game-price --game <collection-address> --price 750
-gmbnt update-game-price --game <collection-address> --price 0 --price-type burn
+gmbnt update-game-price --game <collection-address> --price 7.50
+gmbnt update-game-price --game <collection-address> --price 0
 ```
 
 Pass `--nonce <n>` if the game was released at a nonce other than 0.

@@ -28,11 +28,11 @@ pub struct UpdateGamePriceV1Args {
     collection_nonce: u8,
     /// The bump for the game collection
     collection_bump: u8,
-    /// The new payment type (Transfer or Burn)
+    /// The new payment type (only Transfer exists)
     price_type: PriceType,
     /// The new price, in base units of the payment token
     price: u64,
-    /// The token buyers pay in: CRUMBS_MINT or USDC_MINT
+    /// The token buyers pay in: USDC_MINT
     payment_mint: Pubkey,
 }
 
@@ -89,7 +89,7 @@ impl UpdateGamePriceV1Accounts<'_> {
 /// Update the price, payment type and payment mint of a game.
 ///
 /// Rewrites the `GameCollectionData` stored in the game collection's
-/// LinkedAppData as v1, keeping `publisher` as it is. Only the
+/// LinkedAppData keeping `publisher` as it is. Only the
 /// publisher recorded at release time may call this. Cartridges printed
 /// afterwards pay the new price; already printed ones are unaffected.
 pub fn update_game_price<'a>(accounts: &'a [AccountInfo<'a>], args: &[u8]) -> ProgramResult {
@@ -116,7 +116,7 @@ pub fn update_game_price<'a>(accounts: &'a [AccountInfo<'a>], args: &[u8]) -> Pr
         return Err(BglCartridgeError::InvalidGamePdaDerivation.into());
     }
 
-    // Read the existing game data (v0 or v1).
+    // Read the existing game data (v1).
     let existing = read_game_data(ctx.accounts.game)?;
 
     // Only the publisher recorded at release time may reprice the game.
@@ -124,12 +124,10 @@ pub fn update_game_price<'a>(accounts: &'a [AccountInfo<'a>], args: &[u8]) -> Pr
         return Err(BglCartridgeError::InvalidPublisher.into());
     }
 
-    validate_payment(&args.payment_mint, args.price_type)?;
+    validate_payment(&args.payment_mint)?;
 
-    // Always write v1. Core reallocates the LinkedAppData for the 32 extra
-    // bytes when a v0 game is repriced; `payer` covers the rent. The write is
-    // signed as the game collection PDA (the LinkedAppData's data authority
-    // via UpdateAuthority).
+    // The write is signed as the game collection PDA (the LinkedAppData's data
+    // authority via UpdateAuthority).
     let new_data = GameCollectionData {
         version: 1,
         price_type: args.price_type as u8,

@@ -78,10 +78,6 @@ export function registerGetGame(program: Command): void {
 
         if (gameData) {
           printDetail('Price', formatPrice(gameData.price));
-          printDetail(
-            'Price Type',
-            gameData.priceType === 1 ? 'Burn' : 'Transfer'
-          );
           printDetail('Publisher', gameData.publisher);
         }
 

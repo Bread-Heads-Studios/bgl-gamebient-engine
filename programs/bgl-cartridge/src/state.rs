@@ -20,11 +20,8 @@ pub const MACHINE_PREFIX: &[u8] = b"machine";
 pub const GAME_PREFIX: &[u8] = b"game";
 pub const LOOK_PREFIX: &[u8] = b"look";
 
-pub const CRUMBS_MINT: Pubkey = pubkey!("BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump");
 pub const USDC_MINT: Pubkey = pubkey!("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 
-/// Serialized size of `GameCollectionData` v0 (no payment mint, always CRUMBS).
-pub const GAME_DATA_V0_LEN: usize = 42;
 /// Serialized size of `GameCollectionData` v1.
 pub const GAME_DATA_V1_LEN: usize = 74;
 /// Serialized size of `LookData` v1.
@@ -47,46 +44,22 @@ pub struct GameCollectionData {
     /// Price in base units of `payment_mint`.
     pub price: u64,
     pub publisher: Pubkey,
-    /// CRUMBS_MINT or USDC_MINT. v0 records have no field and mean CRUMBS.
+    /// Always USDC_MINT for new records.
     pub payment_mint: Pubkey,
 }
 
 impl GameCollectionData {
-    /// Decodes either layout. A v0 record reads as `payment_mint = CRUMBS_MINT`.
+    /// Accepts only the v1 layout. Anything else, including the retired
+    /// 42-byte v0 layout, is `InvalidGameData`.
     pub fn load(bytes: &[u8]) -> Result<Self, ProgramError> {
-        match bytes.len() {
-            GAME_DATA_V0_LEN => {
-                // v0 is v1 without the trailing mint. Parsed by hand so the
-                // legacy layout never appears in the IDL (shank would pick up a
-                // borsh struct).
-                if bytes[0] != 0 {
-                    return Err(BglCartridgeError::InvalidGameData.into());
-                }
-                let price = u64::from_le_bytes(
-                    bytes[2..10]
-                        .try_into()
-                        .map_err(|_| BglCartridgeError::InvalidGameData)?,
-                );
-                let publisher = Pubkey::try_from(&bytes[10..42])
-                    .map_err(|_| BglCartridgeError::InvalidGameData)?;
-                Ok(Self {
-                    version: 0,
-                    price_type: bytes[1],
-                    price,
-                    publisher,
-                    payment_mint: CRUMBS_MINT,
-                })
-            }
-            GAME_DATA_V1_LEN => {
-                let data =
-                    Self::try_from_slice(bytes).map_err(|_| BglCartridgeError::InvalidGameData)?;
-                if data.version != 1 {
-                    return Err(BglCartridgeError::InvalidGameData.into());
-                }
-                Ok(data)
-            }
-            _ => Err(BglCartridgeError::InvalidGameData.into()),
+        if bytes.len() != GAME_DATA_V1_LEN {
+            return Err(BglCartridgeError::InvalidGameData.into());
         }
+        let data = Self::try_from_slice(bytes).map_err(|_| BglCartridgeError::InvalidGameData)?;
+        if data.version != 1 {
+            return Err(BglCartridgeError::InvalidGameData.into());
+        }
+        Ok(data)
     }
 }
 
@@ -114,7 +87,7 @@ pub struct LookData {
     pub price_type: u8,
     /// Price in base units of `payment_mint`.
     pub price: u64,
-    /// CRUMBS_MINT or USDC_MINT.
+    /// Always USDC_MINT for new records.
     pub payment_mint: Pubkey,
     pub content_hash: [u8; 32],
     pub look_version: u32,
@@ -179,31 +152,30 @@ pub fn look_pda(game: &Pubkey, creator: &Pubkey, look_id: &str) -> (Pubkey, u8) 
     )
 }
 
-/// Only CRUMBS and USDC are accepted, and USDC can only be transferred.
-pub fn validate_payment(mint: &Pubkey, price_type: PriceType) -> ProgramResult {
-    let is_usdc = cmp_pubkeys(mint, &USDC_MINT);
-    if !is_usdc && !cmp_pubkeys(mint, &CRUMBS_MINT) {
+/// Only USDC is accepted as a payment mint.
+pub fn validate_payment(mint: &Pubkey) -> ProgramResult {
+    if !cmp_pubkeys(mint, &USDC_MINT) {
         return Err(BglCartridgeError::InvalidPaymentMint.into());
-    }
-    if is_usdc && price_type == PriceType::Burn {
-        return Err(BglCartridgeError::BurnNotAllowedForMint.into());
     }
     Ok(())
 }
 
+/// How a price is collected. The only kind is a transfer to the payee. The
+/// stored `price_type: u8` and the borsh tag in instruction args are both 0.
 #[repr(C)]
 #[derive(BorshSerialize, BorshDeserialize, PartialEq, Eq, Debug, Copy, Clone, ShankType)]
 pub enum PriceType {
     Transfer,
-    Burn,
 }
 
-impl From<u8> for PriceType {
-    fn from(value: u8) -> Self {
+impl TryFrom<u8> for PriceType {
+    type Error = ();
+
+    /// Any stored value other than 0 is not a valid price type.
+    fn try_from(value: u8) -> Result<Self, ()> {
         match value {
-            0 => PriceType::Transfer,
-            1 => PriceType::Burn,
-            _ => panic!("Invalid price type"),
+            0 => Ok(PriceType::Transfer),
+            _ => Err(()),
         }
     }
 }
@@ -363,16 +335,13 @@ mod tests {
     }
 
     #[test]
-    fn v0_data_reads_as_crumbs() {
-        let publisher = Pubkey::new_unique();
-        let bytes = v0_bytes(PriceType::Burn as u8, 50_000_000_000, publisher);
-        assert_eq!(bytes.len(), GAME_DATA_V0_LEN);
-        let data = GameCollectionData::load(&bytes).unwrap();
-        assert_eq!(data.version, 0);
-        assert_eq!(data.price_type, PriceType::Burn as u8);
-        assert_eq!(data.price, 50_000_000_000);
-        assert_eq!(data.publisher, publisher);
-        assert_eq!(data.payment_mint, CRUMBS_MINT);
+    fn v0_data_is_rejected() {
+        let bytes = v0_bytes(0, 50_000_000_000, Pubkey::new_unique());
+        assert_eq!(bytes.len(), 42);
+        assert_eq!(
+            GameCollectionData::load(&bytes),
+            Err(BglCartridgeError::InvalidGameData.into())
+        );
     }
 
     #[test]
@@ -402,24 +371,27 @@ mod tests {
         v1[0] = 2;
         assert!(GameCollectionData::load(&v1).is_err());
         assert!(GameCollectionData::load(&[0u8; 10]).is_err());
-        let mut v0 = v0_bytes(0, 1, Pubkey::new_unique());
-        v0[0] = 1;
-        assert!(GameCollectionData::load(&v0).is_err());
     }
 
     #[test]
     fn payment_rules() {
-        assert!(validate_payment(&CRUMBS_MINT, PriceType::Burn).is_ok());
-        assert!(validate_payment(&CRUMBS_MINT, PriceType::Transfer).is_ok());
-        assert!(validate_payment(&USDC_MINT, PriceType::Transfer).is_ok());
-        assert_eq!(
-            validate_payment(&USDC_MINT, PriceType::Burn),
-            Err(BglCartridgeError::BurnNotAllowedForMint.into())
-        );
-        assert_eq!(
-            validate_payment(&Pubkey::new_unique(), PriceType::Transfer),
-            Err(BglCartridgeError::InvalidPaymentMint.into())
-        );
+        assert!(validate_payment(&USDC_MINT).is_ok());
+        let retired_token = pubkey!("BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump");
+        for mint in [retired_token, Pubkey::new_unique(), Pubkey::default()] {
+            assert_eq!(
+                validate_payment(&mint),
+                Err(BglCartridgeError::InvalidPaymentMint.into())
+            );
+        }
+    }
+
+    #[test]
+    fn price_type_accepts_only_transfer() {
+        assert_eq!(PriceType::try_from(0u8), Ok(PriceType::Transfer));
+        assert!(PriceType::try_from(1u8).is_err());
+        assert!(PriceType::try_from(255u8).is_err());
+        assert_eq!(borsh::to_vec(&PriceType::Transfer).unwrap(), vec![0]);
+        assert!(PriceType::try_from_slice(&[1]).is_err());
     }
 
     fn sample_look() -> LookData {

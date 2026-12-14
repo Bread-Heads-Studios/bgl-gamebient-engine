@@ -9,6 +9,7 @@ import {
   Umi,
 } from '@metaplex-foundation/umi';
 import test from 'ava';
+import { findAssociatedTokenPda } from '@metaplex-foundation/mpl-toolbox';
 import { AppDataPlugin, fetchAsset } from '@metaplex-foundation/mpl-core';
 import {
   findGamePda,
@@ -18,6 +19,7 @@ import {
   releaseGameV1,
   setCartridgeSourceV1,
   Source,
+  USDC_MINT,
 } from '../src';
 import { createUmi } from './_setup';
 
@@ -51,7 +53,7 @@ const releaseAndPrint = async (
   await releaseGameV1(umi, {
     name: gameName,
     uri: 'https://test-game.com',
-    priceType: PriceType.Burn,
+    priceType: PriceType.Transfer,
     price: 0,
   }).sendAndConfirm(umi);
 
@@ -61,6 +63,11 @@ const releaseAndPrint = async (
     owner: umi.identity.publicKey,
     collectionNonce: 0,
     collectionBump: gameBump,
+    // The publisher (umi.identity) is paid in USDC.
+    gameTokenAccount: findAssociatedTokenPda(umi, {
+      mint: USDC_MINT,
+      owner: umi.identity.publicKey,
+    }),
   }).sendAndConfirm(umi);
 
   return { cartridge, game: publicKey(game), gameBump };

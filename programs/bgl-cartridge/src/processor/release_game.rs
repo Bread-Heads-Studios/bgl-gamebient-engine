@@ -13,16 +13,15 @@ use mpl_core::{
 use mpl_utils::{assert_derivation, assert_signer, cmp_pubkeys};
 use shank::ShankType;
 use solana_program::{
-    account_info::AccountInfo, entrypoint::ProgramResult, program::invoke,
-    program_error::ProgramError, pubkey, pubkey::Pubkey,
+    account_info::AccountInfo, entrypoint::ProgramResult, program_error::ProgramError, pubkey,
+    pubkey::Pubkey,
 };
 use solana_system_interface::program as system_program;
-use spl_associated_token_account::instruction::create_associated_token_account_idempotent;
 
 use crate::{
     error::BglCartridgeError,
     instruction::accounts::ReleaseGameV1Accounts,
-    state::{validate_payment, GameCollectionData, PriceType, CRUMBS_MINT, GAME_PREFIX},
+    state::{validate_payment, GameCollectionData, PriceType, GAME_PREFIX, USDC_MINT},
 };
 
 #[repr(C)]
@@ -33,13 +32,13 @@ pub struct ReleaseGameV1Args {
     nonce: u8,
     price_type: PriceType,
     price: u64,
-    /// CRUMBS_MINT or USDC_MINT. None (or absent, for older clients) means CRUMBS.
+    /// USDC_MINT. None (or absent, for older clients) means USDC.
     payment_mint_choice: Option<Pubkey>,
 }
 
 impl ReleaseGameV1Args {
     fn payment_mint(&self) -> Pubkey {
-        self.payment_mint_choice.unwrap_or(CRUMBS_MINT)
+        self.payment_mint_choice.unwrap_or(USDC_MINT)
     }
 }
 
@@ -57,7 +56,7 @@ impl ReleaseGameV1Args {
             return Err(BglCartridgeError::InvalidUri.into());
         }
 
-        validate_payment(&self.payment_mint(), self.price_type)?;
+        validate_payment(&self.payment_mint())?;
 
         Ok(())
     }
@@ -99,7 +98,12 @@ impl ReleaseGameV1Args {
         offset += 1;
 
         // Read price type
-        let price_type = PriceType::from(input[offset]);
+        let price_type = PriceType::try_from(
+            *input
+                .get(offset)
+                .ok_or(ProgramError::InvalidInstructionData)?,
+        )
+        .map_err(|_| ProgramError::InvalidInstructionData)?;
         offset += 1;
 
         // Read price
@@ -301,27 +305,6 @@ pub fn release_game<'a>(accounts: &'a [AccountInfo<'a>], args: &[u8]) -> Program
         },
     }
     .invoke_signed(&[&[GAME_PREFIX, args.name.as_bytes(), &[args.nonce], &[bump]]])?;
-
-    // CRUMBS games collect Transfer payments in a token account owned by the
-    // game. USDC games pay the publisher directly, so they need none.
-    if cmp_pubkeys(&payment_mint, &CRUMBS_MINT) {
-        invoke(
-            &create_associated_token_account_idempotent(
-                ctx.accounts.payer.key,
-                ctx.accounts.game.key,
-                &CRUMBS_MINT,
-                ctx.accounts.token_program.key,
-            ),
-            &[
-                ctx.accounts.payer.clone(),
-                ctx.accounts.game.clone(),
-                ctx.accounts.game_token_account.clone(),
-                ctx.accounts.payment_mint.clone(),
-                ctx.accounts.token_program.clone(),
-                ctx.accounts.system_program.clone(),
-            ],
-        )?;
-    }
 
     Ok(())
 }

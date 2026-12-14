@@ -1567,9 +1567,6 @@
         "variants": [
           {
             "name": "Transfer"
-          },
-          {
-            "name": "Burn"
           }
         ]
       }
@@ -1731,7 +1728,7 @@
     {
       "code": 27,
       "name": "BurnNotAllowedForMint",
-      "msg": "Burn pricing is only allowed for CRUMBS"
+      "msg": "Burn pricing is not supported"
     },
     {
       "code": 28,

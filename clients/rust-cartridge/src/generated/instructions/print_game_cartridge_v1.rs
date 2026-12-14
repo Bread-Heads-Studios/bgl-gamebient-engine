@@ -142,7 +142,7 @@ pub struct PrintGameCartridgeV1InstructionArgs {
 ///   4. `[writable, signer]` payer
 ///   5. `[writable]` payer_token_account
 ///   6. `[signer, optional]` authority
-///   7. `[writable, optional]` payment_mint (default to `BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump`)
+///   7. `[writable, optional]` payment_mint (default to `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`)
 ///   8. `[optional]` mpl_core_program (default to `CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d`)
 ///   9. `[optional]` token_program (default to `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`)
 ///   10. `[optional]` system_program (default to `11111111111111111111111111111111`)
@@ -217,7 +217,7 @@ impl PrintGameCartridgeV1Builder {
         self.authority = authority;
         self
     }
-    /// `[optional account, default to 'BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump']`
+    /// `[optional account, default to 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v']`
     /// The payment mint
     #[inline(always)]
     pub fn payment_mint(&mut self, payment_mint: solana_program::pubkey::Pubkey) -> &mut Self {
@@ -291,7 +291,7 @@ impl PrintGameCartridgeV1Builder {
                 .expect("payer_token_account is not set"),
             authority: self.authority,
             payment_mint: self.payment_mint.unwrap_or(solana_program::pubkey!(
-                "BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump"
+                "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
             )),
             mpl_core_program: self.mpl_core_program.unwrap_or(solana_program::pubkey!(
                 "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"

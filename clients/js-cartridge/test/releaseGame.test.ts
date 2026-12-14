@@ -7,21 +7,18 @@ import {
   LinkedAppDataPlugin,
   Key as MplCoreKey,
 } from '@metaplex-foundation/mpl-core';
-import {
-  fetchToken,
-  findAssociatedTokenPda,
-  TokenAccountData,
-} from '@metaplex-foundation/mpl-toolbox';
+import { findAssociatedTokenPda } from '@metaplex-foundation/mpl-toolbox';
 import {
   findGamePda,
-  CRUMBS_MINT,
-  PAYMENT_TOKEN_MINT,
   PriceType,
   readGameCollectionData,
   releaseGameV1,
   USDC_MINT,
 } from '../src';
 import { createUmi } from './_setup';
+
+/** The retired token the program used to accept alongside USDC. */
+const RETIRED_MINT = publicKey('BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump');
 
 test('it can release a new game', async (t) => {
   // Given a Umi instance and a new signer.
@@ -73,7 +70,7 @@ test('it can release a new game', async (t) => {
     priceType: PriceType.Transfer,
     price: 100n,
     publisher: umi.identity.publicKey,
-    paymentMint: CRUMBS_MINT,
+    paymentMint: USDC_MINT,
   });
 
   // And the permanent delegates should be set for AML compliance
@@ -82,20 +79,6 @@ test('it can release a new game', async (t) => {
   });
   t.like(collectionData.permanentBurnDelegate, {
     authority: { type: 'UpdateAuthority' },
-  });
-
-  // And the game token account should be created
-  const gameTokenAccount = await fetchToken(
-    umi,
-    findAssociatedTokenPda(umi, {
-      mint: PAYMENT_TOKEN_MINT,
-      owner: publicKey(game),
-    })
-  );
-  t.like(gameTokenAccount, <Partial<TokenAccountData>>{
-    mint: PAYMENT_TOKEN_MINT,
-    owner: publicKey(game),
-    amount: 0n,
   });
 });
 
@@ -119,25 +102,52 @@ test('it can release a USDC-priced game with no game token account', async (t) =
     price: 2_990_000n,
     paymentMint: USDC_MINT,
   });
-  const [crumbsAta] = findAssociatedTokenPda(umi, {
-    mint: CRUMBS_MINT,
-    owner: publicKey(game),
-  });
-  t.false(await umi.rpc.accountExists(crumbsAta));
+  t.false(
+    await umi.rpc.accountExists(
+      publicKey(
+        findAssociatedTokenPda(umi, { mint: USDC_MINT, owner: publicKey(game) })
+      )
+    )
+  );
 });
 
-test('it rejects releasing with USDC and Burn', async (t) => {
+test('it rejects releasing with the retired mint', async (t) => {
   const umi = await createUmi();
   const name = Math.random().toString(36).substring(2, 15);
   const promise = releaseGameV1(umi, {
     name,
     uri: 'https://test-game.com',
-    priceType: PriceType.Burn,
-    price: 2_990_000,
-    paymentMintChoice: some(USDC_MINT),
-    paymentMint: USDC_MINT,
+    priceType: PriceType.Transfer,
+    price: 100,
+    paymentMintChoice: some(RETIRED_MINT),
+    paymentMint: RETIRED_MINT,
   }).sendAndConfirm(umi);
-  await t.throwsAsync(promise, { name: 'BurnNotAllowedForMint' });
+  await t.throwsAsync(promise, { name: 'InvalidPaymentMint' });
+});
+
+test('it rejects a Burn price type on the wire', async (t) => {
+  const umi = await createUmi();
+  const name = Math.random().toString(36).substring(2, 15);
+  const uri = 'https://test-game.com';
+  const builder = releaseGameV1(umi, {
+    name,
+    uri,
+    priceType: PriceType.Transfer,
+    price: 100,
+  });
+  // Layout: discriminator, name (u32 + bytes), uri (u32 + bytes), nonce,
+  // then the price type byte. 1 was the retired Burn.
+  const priceTypeOffset = 1 + 4 + name.length + 4 + uri.length + 1;
+  const items = builder.items.map((item) => {
+    const data = item.instruction.data.slice();
+    data[priceTypeOffset] = 1;
+    return { ...item, instruction: { ...item.instruction, data } };
+  });
+  const promise = builder.setItems(items).sendAndConfirm(umi);
+  await t.throwsAsync(promise);
+  t.false(
+    await umi.rpc.accountExists(publicKey(findGamePda(umi, { name, nonce: 0 })))
+  );
 });
 
 test('it rejects a payment mint account that does not match the arg', async (t) => {
@@ -149,12 +159,12 @@ test('it rejects a payment mint account that does not match the arg', async (t) 
     priceType: PriceType.Transfer,
     price: 2_990_000,
     paymentMintChoice: some(USDC_MINT),
-    // paymentMint account left at its CRUMBS default
+    paymentMint: RETIRED_MINT,
   }).sendAndConfirm(umi);
   await t.throwsAsync(promise, { name: 'InvalidPaymentMint' });
 });
 
-test('a legacy release instruction without the trailing option byte releases a v1 CRUMBS game', async (t) => {
+test('a legacy release instruction without the trailing option byte releases a v1 USDC game', async (t) => {
   const umi = await createUmi();
   const name = Math.random().toString(36).substring(2, 15);
   const [game] = findGamePda(umi, { name, nonce: 0 });
@@ -181,15 +191,6 @@ test('a legacy release instruction without the trailing option byte releases a v
     priceType: PriceType.Transfer,
     price: 100n,
     publisher: umi.identity.publicKey,
-    paymentMint: CRUMBS_MINT,
-  });
-  const gameTokenAccount = await fetchToken(
-    umi,
-    findAssociatedTokenPda(umi, { mint: CRUMBS_MINT, owner: publicKey(game) })
-  );
-  t.like(gameTokenAccount, <Partial<TokenAccountData>>{
-    mint: CRUMBS_MINT,
-    owner: publicKey(game),
-    amount: 0n,
+    paymentMint: USDC_MINT,
   });
 });

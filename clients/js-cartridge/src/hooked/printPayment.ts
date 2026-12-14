@@ -1,12 +1,11 @@
 import { findAssociatedTokenPda } from '@metaplex-foundation/mpl-toolbox';
 import { Context, PublicKey } from '@metaplex-foundation/umi';
 import { GameCollectionData } from '../generated';
-import { USDC_MINT } from './gameData';
 
 /**
- * The payment accounts `printGameCartridgeV1` needs for this game. The
- * generated defaults are CRUMBS; USDC games pay into the publisher's USDC
- * token account instead of the game's. Spread the result into the call.
+ * The payment accounts `printGameCartridgeV1` needs for this game: games are
+ * paid in USDC, straight into the publisher's USDC token account. Spread the
+ * result into the call.
  */
 export function findPrintPaymentAccounts(
   context: Pick<Context, 'eddsa' | 'programs'>,
@@ -17,10 +16,9 @@ export function findPrintPaymentAccounts(
   payerTokenAccount: PublicKey;
 } {
   const mint = input.data.paymentMint;
-  const payee = mint === USDC_MINT ? input.data.publisher : input.game;
   const [gameTokenAccount] = findAssociatedTokenPda(context, {
     mint,
-    owner: payee,
+    owner: input.data.publisher,
   });
   const [payerTokenAccount] = findAssociatedTokenPda(context, {
     mint,

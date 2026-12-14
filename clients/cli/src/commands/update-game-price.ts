@@ -4,6 +4,7 @@ import { fetchCollection } from '@metaplex-foundation/mpl-core';
 import {
   findGamePda,
   PriceType,
+  USDC_MINT,
   updateGamePriceV1,
 } from '@breadheads/bgl-cartridge';
 import ora from 'ora';
@@ -19,21 +20,17 @@ import {
   printDetail,
   printHeader,
   formatPrice,
+  parseUsdc,
 } from '../utils/display';
 
 export function registerUpdateGamePrice(program: Command): void {
   program
     .command('update-game-price')
     .description(
-      'Change the price and payment type of a game (publisher only)'
+      'Change the USDC price of a game (publisher only)'
     )
     .requiredOption('--game <address>', 'Game collection address')
-    .requiredOption('--price <amount>', 'New price in payment tokens')
-    .option(
-      '--price-type <type>',
-      'Payment type: transfer or burn',
-      'transfer'
-    )
+    .requiredOption('--price <usdc>', 'New price in USDC, e.g. 4.99 (0 for free)')
     .option('--nonce <n>', 'Game nonce (default: 0)', '0')
     .action(async (opts, cmd) => {
       const globals = getOpts(cmd);
@@ -43,23 +40,7 @@ export function registerUpdateGamePrice(program: Command): void {
         umi = loadKeypairAndSign(umi, globals.keypair);
 
         const nonce = parseInt(opts.nonce, 10);
-        const typeArg = String(opts.priceType).toLowerCase();
-        let priceType: PriceType;
-        if (typeArg === 'transfer') {
-          priceType = PriceType.Transfer;
-        } else if (typeArg === 'burn') {
-          priceType = PriceType.Burn;
-        } else {
-          throw new Error(
-            `Invalid --price-type value "${opts.priceType}". Must be "transfer" or "burn".`
-          );
-        }
-        if (!/^\d+$/.test(String(opts.price))) {
-          throw new Error(
-            `Invalid --price value "${opts.price}". Must be a non-negative integer in base units.`
-          );
-        }
-        const price = BigInt(opts.price);
+        const price = parseUsdc(String(opts.price));
 
         // The PDA seeds use the on-chain collection name, so read it back
         // rather than asking for it.
@@ -81,10 +62,6 @@ export function registerUpdateGamePrice(program: Command): void {
         printDetail('Game', opts.game);
         printDetail('Name', collection.name);
         printDetail('New Price', formatPrice(price));
-        printDetail(
-          'New Price Type',
-          priceType === PriceType.Burn ? 'Burn' : 'Transfer'
-        );
         printDetail('Publisher', umi.identity.publicKey.toString());
         console.log();
 
@@ -95,8 +72,9 @@ export function registerUpdateGamePrice(program: Command): void {
           authority: umi.identity as any,
           collectionNonce: nonce,
           collectionBump,
-          priceType: priceType as any,
+          priceType: PriceType.Transfer as any,
           price,
+          paymentMint: USDC_MINT,
         });
 
         const result = await (builder as any).sendAndConfirm(umi);

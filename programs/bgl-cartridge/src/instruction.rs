@@ -89,7 +89,7 @@ pub enum BglCartridgeInstruction {
     SetCartridgeSourceV1(SetCartridgeSourceV1Args),
 
     /// Update game price.
-    /// Changes the price and payment type (transfer or burn) of a game.
+    /// Changes the price and payment type (transfer) of a game.
     /// Only callable by the game's publisher. Cartridges printed afterwards
     /// pay the new price.
     #[account(0, writable, name = "game", desc = "The game Collection account")]
@@ -122,7 +122,7 @@ pub enum BglCartridgeInstruction {
 
     /// Print a look.
     /// Mints a frozen Edition copy of the look into the cartridge's asset signer.
-    /// The cartridge owner co-signs; the payer pays the look's creator or burns.
+    /// The cartridge owner co-signs; the payer pays the look's creator.
     #[account(0, writable, signer, name = "copy", desc = "The new look copy asset account")]
     #[account(1, writable, name = "look", desc = "The look Collection account")]
     #[account(2, name = "cartridge", desc = "The game cartridge asset the look is printed for")]

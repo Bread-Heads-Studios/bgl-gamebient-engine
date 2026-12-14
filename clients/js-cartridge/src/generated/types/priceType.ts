@@ -10,7 +10,6 @@ import { Serializer, scalarEnum } from '@metaplex-foundation/umi/serializers';
 
 export enum PriceType {
   Transfer,
-  Burn,
 }
 
 export type PriceTypeArgs = PriceType;

@@ -2,8 +2,8 @@ import { Command } from 'commander';
 import { publicKey } from '@metaplex-foundation/umi';
 import {
   releaseGameV1,
-  findGamePda,
   PriceType,
+  findGamePda,
 } from '@breadheads/bgl-cartridge';
 import ora from 'ora';
 import chalk from 'chalk';
@@ -20,6 +20,7 @@ import {
   printDetail,
   printHeader,
   formatPrice,
+  parseUsdc,
 } from '../utils/display';
 import { attachUploader, uploadImage, uploadJson } from '../lib/upload';
 import { buildGameMetadata } from '../lib/gameMetadata';
@@ -33,12 +34,7 @@ export function registerReleaseGame(program: Command): void {
     )
     .option('--name <name>', 'Game name (skips interactive prompt for name)')
     .option('--uri <uri>', 'Metadata URI (skip upload, use existing URI)')
-    .option('--price <amount>', 'Price in payment tokens')
-    .option(
-      '--price-type <type>',
-      'Price type: transfer or burn',
-      'transfer'
-    )
+    .option('--price <usdc>', 'Price in USDC, e.g. 4.99 (0 for free)')
     .option('--nonce <n>', 'Nonce for the game PDA (default: 0)', '0')
     .option(
       '--image <path>',
@@ -53,7 +49,6 @@ export function registerReleaseGame(program: Command): void {
 
         let metadataUri: string;
         let gameName: string;
-        let priceType: PriceType;
         let price: bigint;
         let nonce: number;
 
@@ -74,11 +69,7 @@ export function registerReleaseGame(program: Command): void {
 
           metadataUri = opts.uri;
           gameName = opts.name;
-          priceType =
-            opts.priceType === 'burn'
-              ? PriceType.Burn
-              : PriceType.Transfer;
-          price = BigInt(opts.price);
+          price = parseUsdc(opts.price);
           nonce = parseInt(opts.nonce, 10);
         } else {
           // Interactive mode: walk through metadata creation
@@ -100,11 +91,7 @@ export function registerReleaseGame(program: Command): void {
           });
 
           gameName = answers.name;
-          priceType =
-            answers.priceType === 'burn'
-              ? PriceType.Burn
-              : PriceType.Transfer;
-          price = BigInt(answers.price);
+          price = parseUsdc(answers.price);
           nonce = answers.nonce;
 
           // Attach uploader and upload
@@ -168,10 +155,6 @@ export function registerReleaseGame(program: Command): void {
         printDetail('Name', gameName);
         printDetail('Metadata URI', metadataUri);
         printDetail('Price', formatPrice(price));
-        printDetail(
-          'Price Type',
-          priceType === PriceType.Burn ? 'Burn' : 'Transfer'
-        );
         printDetail('Nonce', nonce.toString());
         printDetail('Game PDA', gameAddr);
         console.log();
@@ -181,7 +164,7 @@ export function registerReleaseGame(program: Command): void {
         const builder = releaseGameV1(umi as any, {
           name: gameName,
           uri: metadataUri,
-          priceType: priceType as any,
+          priceType: PriceType.Transfer as any,
           price,
           nonce,
         });

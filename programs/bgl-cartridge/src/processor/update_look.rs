@@ -35,7 +35,7 @@ pub struct UpdateLookV1Args {
     pub price_type: Option<PriceType>,
     /// New price in base units of the payment mint.
     pub price: Option<u64>,
-    /// New payment mint: CRUMBS_MINT or USDC_MINT.
+    /// New payment mint: USDC_MINT.
     pub payment_mint_choice: Option<Pubkey>,
 }
 
@@ -123,14 +123,11 @@ pub fn update_look<'a>(accounts: &'a [AccountInfo<'a>], args: &[u8]) -> ProgramR
     }
 
     // Merge the update over the stored data and validate the payment pair.
-    let current_price_type = match data.price_type {
-        0 => PriceType::Transfer,
-        1 => PriceType::Burn,
-        _ => return Err(BglCartridgeError::InvalidLookData.into()),
-    };
+    let current_price_type =
+        PriceType::try_from(data.price_type).map_err(|_| BglCartridgeError::InvalidLookData)?;
     let price_type = args.price_type.unwrap_or(current_price_type);
     let payment_mint = args.payment_mint_choice.unwrap_or(data.payment_mint);
-    validate_payment(&payment_mint, price_type)?;
+    validate_payment(&payment_mint)?;
 
     let new_data = LookData {
         price_type: price_type as u8,
