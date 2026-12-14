@@ -70,6 +70,28 @@ export function shortAddress(address: string): string {
   return `${address.slice(0, 4)}...${address.slice(-4)}`;
 }
 
+export const USDC_DECIMALS = 6;
+
+/** Formats a price in USDC base units (6 decimals) as e.g. "4.99 USDC". */
 export function formatPrice(price: bigint | number): string {
-  return BigInt(price).toLocaleString();
+  const base = BigInt(price);
+  const unit = 10n ** BigInt(USDC_DECIMALS);
+  const whole = (base / unit).toLocaleString();
+  const frac = (base % unit)
+    .toString()
+    .padStart(USDC_DECIMALS, '0')
+    .replace(/0+$/, '');
+  return `${frac ? `${whole}.${frac}` : whole} USDC`;
+}
+
+/** Parses a USDC amount such as "4.99" or "0" into base units (6 decimals). */
+export function parseUsdc(input: string): bigint {
+  const m = /^(\d+)(?:\.(\d{1,6}))?$/.exec(String(input).trim());
+  if (!m) {
+    throw new Error(
+      `Invalid price "${input}". Use a USDC amount with at most ${USDC_DECIMALS} decimals, e.g. 4.99 (0 for free).`
+    );
+  }
+  const frac = (m[2] ?? '').padEnd(USDC_DECIMALS, '0');
+  return BigInt(m[1]) * 10n ** BigInt(USDC_DECIMALS) + BigInt(frac);
 }

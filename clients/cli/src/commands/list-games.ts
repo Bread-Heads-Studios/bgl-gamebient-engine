@@ -65,7 +65,6 @@ export function registerListGames(program: Command): void {
           uri: string;
           numMinted: number;
           price?: string;
-          priceType?: string;
         }> = [];
 
         const pubkeys = collections.map((c: any) => c.publicKey);
@@ -76,7 +75,6 @@ export function registerListGames(program: Command): void {
 
         for (const col of decoded) {
           let price: string | undefined;
-          let priceType: string | undefined;
 
           if (
             (col as any).linkedAppDatas &&
@@ -89,10 +87,6 @@ export function registerListGames(program: Command): void {
                 (col as any).linkedAppDatas[0].data
               );
               price = formatPrice(parsed.price);
-              priceType =
-                (parsed.priceType as number) === 1
-                  ? 'Burn'
-                  : 'Transfer';
             } catch {
               continue;
             }
@@ -106,7 +100,6 @@ export function registerListGames(program: Command): void {
             uri: col.uri,
             numMinted: col.numMinted,
             price,
-            priceType,
           });
         }
 
@@ -130,7 +123,6 @@ export function registerListGames(program: Command): void {
           'Name',
           'Editions',
           'Price',
-          'Type',
         ]);
 
         for (const game of games) {
@@ -139,7 +131,6 @@ export function registerListGames(program: Command): void {
             game.name,
             game.numMinted.toString(),
             game.price ?? '-',
-            game.priceType ?? '-',
           ]);
         }
 

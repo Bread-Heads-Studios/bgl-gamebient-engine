@@ -1,5 +1,4 @@
 export const PROGRAM_ID = 'CART9hmcuf38a58NCYhRJmtGXJjh16eXmLr9hmhAqPZo';
-export const PAYMENT_TOKEN_MINT = 'BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump';
 export const MPL_CORE_PROGRAM_ID = 'CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d';
 
 export const CLUSTER_URLS: Record<string, string> = {
