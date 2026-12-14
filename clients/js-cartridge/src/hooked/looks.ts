@@ -24,7 +24,6 @@ import {
 import {
   BGL_CARTRIDGE_PROGRAM_ID,
   LookData,
-  PriceType,
   getLookDataSerializer,
 } from '../generated';
 import { ownedByCore } from './core';
@@ -109,7 +108,7 @@ export function findLookPaymentAccounts(
 /**
  * Setup to send before `printLookV1` for this look: for a Transfer look whose
  * creator has no ATA for the payment mint, it creates one (the print refuses a
- * missing creator token account). Empty for a Burn look or an existing ATA.
+ * missing creator token account). Empty for an existing ATA.
  * `payer` pays the ATA rent. Prepend it:
  * `(await prepareLookPayment(...)).add(printLookV1(...))`. Build both from
  * one `LookData` snapshot, and set `maxPrice` (base units of its payment
@@ -125,7 +124,6 @@ export async function prepareLookPayment(
   input: { payer: Signer; data: LookData }
 ): Promise<TransactionBuilder> {
   const builder = transactionBuilder();
-  if (input.data.priceType !== PriceType.Transfer) return builder;
   const mint = input.data.paymentMint;
   const owner = input.data.creator;
   const [ata] = findAssociatedTokenPda(context, { mint, owner });

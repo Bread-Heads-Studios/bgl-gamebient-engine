@@ -5,7 +5,7 @@ import {
   fetchCollection,
   ruleSet,
 } from '@metaplex-foundation/mpl-core';
-import { CRUMBS_MINT, USDC_MINT, PriceType, readLookData } from '../src';
+import { USDC_MINT, PriceType, readLookData } from '../src';
 import {
   createUmi,
   LOOK_NAME,
@@ -45,27 +45,16 @@ test('it registers a USDC transfer look', async (t) => {
   t.deepEqual(data.contentHash, new Uint8Array(32).fill(7));
 });
 
-test('it registers a CRUMBS burn look', async (t) => {
+test('it rejects a look priced in the retired token', async (t) => {
   const umi = await createUmi();
   const game = await releaseFreeGame(umi);
-  const { builder, look, creator } = await registerTestLook(umi, game, {
-    lookId: 'crumbs-look',
-    priceType: PriceType.Burn,
+  const { builder } = await registerTestLook(umi, game, {
+    lookId: 'retired-look',
     price: 500,
-    mint: CRUMBS_MINT,
+    mint: publicKey('BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump'),
   });
-  await builder.sendAndConfirm(umi);
-
-  const collection = await fetchCollection(umi, look);
-  t.is(collection.updateAuthority, look);
-  t.like(readLookData(collection.dataSections![0].data!), {
-    version: 1,
-    game: game.game,
-    creator: creator.publicKey,
-    priceType: PriceType.Burn,
-    price: 500n,
-    paymentMint: CRUMBS_MINT,
-    lookVersion: 1,
+  await t.throwsAsync(builder.sendAndConfirm(umi), {
+    name: 'InvalidPaymentMint',
   });
 });
 
@@ -98,18 +87,6 @@ test('it rejects a revenue share', async (t) => {
   const { builder } = await registerTestLook(umi, game, { publisherBps: 1 });
   await t.throwsAsync(builder.sendAndConfirm(umi), {
     name: 'RevenueShareNotSupported',
-  });
-});
-
-test('it rejects a USDC burn look', async (t) => {
-  const umi = await createUmi();
-  const game = await releaseFreeGame(umi);
-  const { builder } = await registerTestLook(umi, game, {
-    priceType: PriceType.Burn,
-    mint: USDC_MINT,
-  });
-  await t.throwsAsync(builder.sendAndConfirm(umi), {
-    name: 'BurnNotAllowedForMint',
   });
 });
 

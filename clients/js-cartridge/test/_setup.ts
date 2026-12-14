@@ -22,7 +22,6 @@ import { createCollection, fetchAsset } from '@metaplex-foundation/mpl-core';
 import {
   bglCartridge,
   commissionMachineV2,
-  CRUMBS_MINT,
   findGamePda,
   findLookPda,
   findMachinePda,
@@ -38,9 +37,9 @@ import {
 export const createUmi = async () => {
   const umi = (await basecreateUmi()).use(mplToolbox()).use(bglCartridge());
 
-  // Create a CRUMBS token account for the identity.
+  // Create a USDC token account for the identity (publisher of test games).
   await createAssociatedToken(umi, {
-    mint: CRUMBS_MINT,
+    mint: USDC_MINT,
     owner: umi.identity.publicKey,
   }).sendAndConfirm(umi);
   return umi;
@@ -66,8 +65,8 @@ export const loadLocalnetAuthority = (umi: Umi): Signer => {
 
 /**
  * Creates `owner`'s token account for `mint` if needed and mints `amount` base
- * units into it. Works for the local USDC and CRUMBS mints, whose authority is
- * the localnet authority.
+ * units into it. Works for the local USDC mint, whose authority is the localnet
+ * authority.
  */
 export const fundToken = async (
   umi: Umi,
@@ -98,14 +97,14 @@ export const fundToken = async (
 export const fundUsdc = (umi: Umi, owner: PublicKey, amount: bigint) =>
   fundToken(umi, USDC_MINT, owner, amount);
 
-/** Releases a free CRUMBS game with a random name. */
+/** Releases a free USDC game with a random name. */
 export const releaseFreeGame = async (umi: Umi) => {
   const name = Math.random().toString(36).substring(2, 15);
   const [game, gameBump] = findGamePda(umi, { name, nonce: 0 });
   await releaseGameV1(umi, {
     name,
     uri: 'https://test-game.com',
-    priceType: PriceType.Burn,
+    priceType: PriceType.Transfer,
     price: 0,
   }).sendAndConfirm(umi);
   return { name, game: publicKey(game), gameBump };
@@ -124,6 +123,11 @@ export const printCartridge = async (
     owner,
     collectionNonce: 0,
     collectionBump: game.gameBump,
+    // The publisher of a test game is `umi.identity`, paid in USDC.
+    gameTokenAccount: findAssociatedTokenPda(umi, {
+      mint: USDC_MINT,
+      owner: umi.identity.publicKey,
+    }),
   }).sendAndConfirm(umi);
   return cartridge;
 };

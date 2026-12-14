@@ -20,7 +20,6 @@ import {
   Key as MplCoreKey,
 } from '@metaplex-foundation/mpl-core';
 import {
-  CRUMBS_MINT,
   USDC_MINT,
   findGamePda,
   findPrintPaymentAccounts,
@@ -47,7 +46,7 @@ test('it can print a new game cartridge with the default Unknown source', async 
   await releaseGameV1(umi, {
     name: gameName,
     uri: 'https://test-game.com',
-    priceType: PriceType.Burn,
+    priceType: PriceType.Transfer,
     price: 0,
   }).sendAndConfirm(umi);
 
@@ -68,6 +67,11 @@ test('it can print a new game cartridge with the default Unknown source', async 
     owner: umi.identity.publicKey,
     collectionNonce: 0,
     collectionBump: gameBump,
+    // The publisher of the game (umi.identity) is paid in USDC.
+    gameTokenAccount: findAssociatedTokenPda(umi, {
+      mint: USDC_MINT,
+      owner: umi.identity.publicKey,
+    }),
   }).sendAndConfirm(umi);
 
   // Then an account was created with the correct data.
@@ -187,47 +191,52 @@ test('a USDC print rejects a token account the publisher does not own', async (t
   await t.throwsAsync(promise, { name: 'InvalidGameTokenAccountOwner' });
 });
 
-test('a USDC print rejects CRUMBS accounts', async (t) => {
+test('a print rejects a token account owned by the game PDA', async (t) => {
   const umi = await createUmi();
-  const { game, gameBump } = await releaseUsdc(umi);
-  // The generated defaults are the CRUMBS accounts.
+  const { game, gameBump, data } = await releaseUsdc(umi, 0);
+  const [gameAta] = findAssociatedTokenPda(umi, {
+    mint: USDC_MINT,
+    owner: game,
+  });
+  await createIdempotentAssociatedToken(umi, {
+    mint: USDC_MINT,
+    owner: game,
+    ata: gameAta,
+  }).sendAndConfirm(umi);
   const promise = printGameCartridgeV1(umi, {
     game,
     cartridge: generateSigner(umi),
     owner: umi.identity.publicKey,
     collectionNonce: 0,
     collectionBump: gameBump,
-  }).sendAndConfirm(umi);
-  await t.throwsAsync(promise);
-});
-
-test('a v0-style CRUMBS game still prints for free', async (t) => {
-  const umi = await createUmi();
-  const name = Math.random().toString(36).substring(2, 15);
-  const [game, gameBump] = findGamePda(umi, { name, nonce: 0 });
-  await releaseGameV1(umi, {
-    name,
-    uri: 'https://test-game.com',
-    priceType: PriceType.Burn,
-    price: 0,
-  }).sendAndConfirm(umi);
-  const collection = await fetchCollection(umi, publicKey(game));
-  const data = readGameCollectionData(collection.dataSections![0].data!);
-  t.deepEqual(
-    findPrintPaymentAccounts(umi, {
-      game: publicKey(game),
+    ...findPrintPaymentAccounts(umi, {
+      game,
       payer: umi.identity.publicKey,
       data,
-    }).paymentMint,
-    CRUMBS_MINT
-  );
-  const cartridge = generateSigner(umi);
-  await printGameCartridgeV1(umi, {
-    game: publicKey(game),
-    cartridge,
+    }),
+    gameTokenAccount: gameAta,
+  }).sendAndConfirm(umi);
+  await t.throwsAsync(promise, { name: 'InvalidGameTokenAccountOwner' });
+});
+
+test('a print rejects a game whose stored mint is not USDC', async (t) => {
+  // The program refuses the retired token even if a record names it. The
+  // mint is validated before the token accounts, so any accounts will do.
+  const umi = await createUmi();
+  const { game, gameBump, data } = await releaseUsdc(umi, 0);
+  const promise = printGameCartridgeV1(umi, {
+    game,
+    cartridge: generateSigner(umi),
     owner: umi.identity.publicKey,
     collectionNonce: 0,
     collectionBump: gameBump,
+    ...findPrintPaymentAccounts(umi, {
+      game,
+      payer: umi.identity.publicKey,
+      data,
+    }),
+    paymentMint: publicKey('BQDMYwgnWr9UBcUCvLX67yXriTVe1bkPEiTQ1TzKpump'),
   }).sendAndConfirm(umi);
-  t.true(await umi.rpc.accountExists(cartridge.publicKey));
+  // The stored mint is USDC, so the account for another mint is refused.
+  await t.throwsAsync(promise, { name: 'InvalidPaymentMint' });
 });
